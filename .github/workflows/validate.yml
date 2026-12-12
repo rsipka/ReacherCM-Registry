@@ -1,0 +1,57 @@
+name: Validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Recipes index and headers
+        run: |
+          node build-index.mjs
+          node validate.mjs
+      - name: Index files are JSON arrays
+        run: |
+          for f in recipes.json plugins.json themes.json; do
+            node -e "const d=JSON.parse(require('fs').readFileSync('$f','utf8')); if(!Array.isArray(d)) throw new Error('$f is not an array')"
+          done
+      - name: shellcheck
+        run: shellcheck recipes/*.sh
+
+  published:
+    # On main, check that what raw.githubusercontent.com serves matches the pins.
+    if: github.event_name == 'push'
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Published files match their SHA-256
+        run: |
+          sleep 60 # raw.githubusercontent.com caches for a short while
+          node -e '
+            const fs = require("fs");
+            const crypto = require("crypto");
+            const entries = ["recipes.json", "themes.json", "plugins.json"]
+              .flatMap((f) => JSON.parse(fs.readFileSync(f, "utf8")));
+            (async () => {
+              let bad = 0;
+              for (const e of entries) {
+                const url = e.url ?? e.downloadUrl;
+                const body = Buffer.from(await (await fetch(url)).arrayBuffer());
+                const sum = crypto.createHash("sha256").update(body).digest("hex");
+                if (sum !== e.sha256) { console.error(`${e.id}: ${url} does not match`); bad++; }
+                else console.log(`${e.id}: ok`);
+              }
+              process.exit(bad ? 1 : 0);
+            })();
+          '
