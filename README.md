@@ -9,12 +9,55 @@ The app reads the three index files below from the `main` branch.
 | [`recipes.json`](recipes.json) | Recipes > Registry | scripts in [`recipes/`](recipes) |
 | [`plugins.json`](plugins.json) | Plugins > Marketplace, first-run setup | none yet |
 | [`themes.json`](themes.json) | Settings > Appearance, first-run setup | none yet (the app bundles its themes) |
+| [`news.json`](news.json) | News popup at start, Settings > About > News | none yet |
 
 Every entry carries a SHA-256 of the file it points to, and the app refuses a
 download that does not match. That pin only proves the bytes are the ones in
 this repository: **merging a pull request here is the review**. A recipe is a
 shell script that runs on someone's server, and a plugin can be given
 permission to run commands, so read every change before merging.
+
+## News
+
+Add an item to [`news.json`](news.json) and merge it: every Reacher CM that has
+*Show news at start* on (the default) shows it once in a popup at its next
+start, and never again on that device. The app reads this one public file with
+a plain GET and sends nothing back. With nothing new, or offline, nothing
+appears.
+
+```json
+[
+  {
+    "id": "2026-12-29-web-app",
+    "date": "2026-12-29",
+    "title": "Reacher CM in the browser",
+    "body": "Short text. Lines starting with \"- \" are a list, \"# \" a heading,\nand https:// links can be clicked.",
+    "link": "https://github.com/rsipka/ReacherCM/releases",
+    "linkLabel": "Release notes",
+    "until": "2027-01-31",
+    "minVersion": "26.12.1",
+    "maxVersion": "26.12.9",
+    "platforms": ["windows", "macos", "linux", "android", "ios"],
+    "translations": { "cs": { "title": "Reacher CM v prohlížeči", "body": "Krátký text." } }
+  }
+]
+```
+
+Only `id`, `date` and `title` are required.
+
+- `id` must be unique and never reused: a device that has shown an id never
+  shows it again. Editing an item that is already out does not show it again;
+  post a new id for that.
+- `date` (YYYY-MM-DD) is the first day it is shown, so an item can be posted
+  ahead of time. `until` is the last day; without it, 30 days after `date`.
+- `minVersion` / `maxVersion` limit it to app versions (a `-dev.N` build counts
+  as just before its release). `platforms` limits it to those systems.
+- `translations` give the title and body in the app's language (`cs`, `de`,
+  ...); missing ones fall back to the text above.
+- Newest first is easiest to read; the app reads only the first 50 items, so
+  drop expired ones now and then.
+
+`node validate-news.mjs` checks the file the way the app reads it; CI runs it.
 
 ## Recipes
 

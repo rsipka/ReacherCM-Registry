@@ -20,9 +20,11 @@ jobs:
         run: |
           node build-index.mjs
           node validate.mjs
+      - name: News
+        run: node validate-news.mjs
       - name: Index files are JSON arrays
         run: |
-          for f in recipes.json plugins.json themes.json; do
+          for f in recipes.json plugins.json themes.json news.json; do
             node -e "const d=JSON.parse(require('fs').readFileSync('$f','utf8')); if(!Array.isArray(d)) throw new Error('$f is not an array')"
           done
       - name: shellcheck
